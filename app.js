@@ -9,6 +9,16 @@ function upgrade(d){if(!Array.isArray(d.plan)){d.plan=[];let n=0;for(const[id,c]
 const CATS=['Breakfast','Lunch','Dessert'];
 const allCats=()=>[...new Set([...CATS,...db.meals.map(m=>m.cat)])];
 upgrade(db);
+// When a newer data.js has been published, take its recipes. Things added on this device are kept.
+const LISTS=['meals','ingredients','extras'];
+const idsOf=d=>Object.fromEntries(LISTS.map(k=>[k,d[k].map(x=>x.id)]));
+function takePublished(d){
+  if(!((SEED.version||0)>(d.version||0)))return false;
+  for(const k of LISTS){const now=new Set(SEED[k].map(x=>x.id)),before=new Set(d.seen?.[k]||d[k].map(x=>x.id).filter(id=>/^[mix]\d{1,3}$/.test(id)));
+    d[k]=[...structuredClone(SEED[k]),...d[k].filter(x=>!now.has(x.id)&&!before.has(x.id))]}
+  d.version=SEED.version;d.seen=idsOf(SEED);return true}
+if(takePublished(db))save();
+db.seen=db.seen||idsOf(SEED);
 const planned=()=>db.plan.map((p,n)=>({n,day:p.day,m:db.meals.find(x=>x.id===p.id)})).filter(x=>x.m).sort((a,b)=>a.day-b.day);
 const dayPick=(attr,label,sel)=>`<select ${attr} aria-label="${label}">${sel?'':`<option value="">${label}</option>`}${[1,2,3,4,5,6,7].map(d=>`<option value="${d}" ${d===sel?'selected':''}>Day ${d}</option>`).join('')}</select>`;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Could not save on this device. Download a backup from Settings.')}}
@@ -54,6 +64,7 @@ ings(){
 settings(){
   return `<h1>Settings</h1><h2>Calorie split</h2><div class="card">${db.people.map((p,n)=>`<div class="bar"><input data-pn="${n}" value="${esc(p.name)}" aria-label="Name"><input type="number" data-ps="${n}" value="${p.share}" aria-label="Share in percent"></div>`).join('')}<div class="mut">Percent of each meal that each person eats.</div></div>
   <h2>Phone and laptop</h2><p>Data stays on each device. To move it, download a backup here and load it on the other device. Loading replaces what is on that device.</p><div class="bar"><button class="pri" data-a="export">Download backup</button><label class="btn" style="margin:0">Load backup<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+  <h2>Share your changes with everyone</h2><p>This makes a new <b>data.js</b> with your recipes, ingredients and extras. Upload it to GitHub to replace the old one. Your week, daily amounts and calorie split are not included.</p><button class="pri" data-a="publish">Publish my recipes</button>
   <h2>Start over</h2><button data-a="reset">Restore the original recipes</button>`}
 };
 function mealCards(){const s=q.toLowerCase();
@@ -110,7 +121,12 @@ async barcode(){const c=$('#code').value.replace(/\D/g,''),s=$('#status');if(!c)
     actions.editIng(null,null,{name:p.product_name||'',kcal:p.nutriments?.['energy-kcal_100g']??'',prot:p.nutriments?.proteins_100g??''})}
   catch(e){s.textContent='Not found, or no connection. Try a photo, or enter it by hand.'}},
 export(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='meal-planner-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click()},
-reset(){if(confirm('This replaces everything on this device with the original recipes.')){db=fresh();save();render()}}
+publish(){
+  if(!confirm('Make a data.js with the recipes on this device? Do this on the device with your latest changes.'))return;
+  const out={version:Date.now(),ingredients:db.ingredients,meals:db.meals,extras:db.extras,ref:SEED.ref};
+  download(new File(['window.SEED='+JSON.stringify(out)+';\n'],'data.js',{type:'text/javascript'}));
+  db.version=out.version;db.seen=idsOf(out);save()},
+reset(){if(confirm('This replaces everything on this device with the original recipes.')){db=fresh();db.seen=idsOf(SEED);save();render()}}
 };
 
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)})}
@@ -143,6 +159,6 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.pn){db.people[t.dataset.pn].name=t.value;save()}
   if(t.dataset.ps){const n=+t.dataset.ps,v=Math.min(100,Math.max(0,+t.value));db.people[n].share=v;db.people[1-n].share=100-v;save();render()}
   if(t.id==='photo'&&t.files[0])readPhoto(t.files[0]);
-  if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!valid(d))throw 0;if(confirm('Replace the data on this device with this backup?')){db=upgrade({checked:{},day:{},...d});save();render()}}).catch(()=>alert('This is not a valid backup file.'));});
+  if(t.id==='imp'&&t.files[0])t.files[0].text().then(x=>{const d=JSON.parse(x);if(!valid(d))throw 0;if(confirm('Replace the data on this device with this backup?')){db=upgrade({checked:{},day:{},...d});takePublished(db);save();render()}}).catch(()=>alert('This is not a valid backup file.'));});
 render();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');

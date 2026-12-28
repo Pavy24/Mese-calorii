@@ -19,7 +19,14 @@ Download a backup now and then: clearing browser data erases your changes.
 
 ## Updating the app
 Upload the new files over the old ones. Your saved recipes stay on the device.
-Changes you make in the app do not reach friends; send them a backup file for that (it includes your week and extras too).
+## Send your changes to everyone
+1. On the device with your latest changes: Settings > Publish my recipes. A file called data.js is downloaded.
+2. Make sure it is named exactly data.js (not "data (1).js").
+3. On GitHub: Add file > Upload files, drop data.js in, Commit changes.
+4. Wait a few minutes. Others get it the next time they open or reload the app.
+
+Published recipes replace other people's edits to the same recipes. Recipes they added themselves stay.
+After you have published, do not upload an older data.js over yours.
 
 ## Privacy and services
 Label photos are read on your device. The text reader is downloaded from jsDelivr.
