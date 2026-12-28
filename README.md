@@ -26,6 +26,7 @@ Label photos are read on your device. The text reader is downloaded from jsDeliv
 A barcode lookup sends the barcode number to Open Food Facts (openfoodfacts.org, data under ODbL).
 
 ## Sending the week
+- Meals tab: "Send all to WhatsApp" opens the share menu with three images: daily totals, shopping list and ingredients.
 - Week tab: "Send both tables" opens your phone's share menu. Pick WhatsApp and the chat.
 - Shop tab: "Share list" opens the same menu. Pick Samsung Notes to keep it as a note, or WhatsApp to send it as text.
 - On a laptop without a share menu, the images are downloaded and the list is copied.

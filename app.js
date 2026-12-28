@@ -37,7 +37,7 @@ const drawPreview=()=>{const p=$('#preview');if(p){p.innerHTML=preview();const d
 const views={
 meals(){
   const cats=allCats();
-  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="pri" data-a="editMeal">New recipe</button></div><div id="preview"></div><div class="card" id="list">${mealCards()}</div>`},
+  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button data-a="editMeal">New recipe</button><button class="pri" data-a="sendAll">Send all to WhatsApp</button></div><div id="preview"></div><div class="card" id="list">${mealCards()}</div>`},
 week(){
   const l=planned(),days=[...new Set(l.map(x=>x.day))];
   if(!l.length)return `<h1>This week</h1><p>No meals yet. Choose a day for a meal in the Meals tab.</p>`;
@@ -59,7 +59,7 @@ settings(){
 function mealCards(){const s=q.toLowerCase();
   const l=db.meals.filter(m=>(!cat||m.cat===cat)&&(!s||m.name.toLowerCase().includes(s)||Object.keys(m.items).some(id=>ing(id)?.name.toLowerCase().includes(s))));
   return l.map(m=>{const days=db.plan.filter(p=>p.id===m.id).map(p=>p.day).sort();
-    return `<div class="meal"><div class="pick">${dayPick(`data-add="${m.id}"`,days.length?'Day '+days.join(', '):'Day…')}</div><button class="name" data-a="showMeal" data-id="${m.id}"><b>${esc(m.name)}</b><span class="mut">${esc(m.cat)}${m.pieces>0?` · ${m.pieces} pieces, values per piece`:m.portions>1?` · makes ${m.portions} meals`:''}</span></button><div class="nut">${eats(m).map(e=>`<span><b>${esc(e.name)}</b> ${r0(e.k)} kcal · ${r0(e.p)} g protein</span>`).join('')}</div></div>`}).join('')||'<p>Nothing found.</p>'}
+    return `<div class="meal"><div class="pick"><select data-set="${m.id}" aria-label="Day for ${esc(m.name)}">${days.length>1?`<option value="" selected hidden>Day ${days.join(', ')}</option>`:''}<option value="0" ${days.length?'':'selected'}>…</option>${[1,2,3,4,5,6,7].map(d=>`<option value="${d}" ${days.length===1&&days[0]===d?'selected':''}>Day ${d}</option>`).join('')}</select></div><button class="name" data-a="showMeal" data-id="${m.id}"><b>${esc(m.name)}</b><span class="mut">${esc(m.cat)}${m.pieces>0?` · ${m.pieces} pieces, values per piece`:m.portions>1?` · makes ${m.portions} meals`:''}</span></button><div class="nut">${eats(m).map(e=>`<span><b>${esc(e.name)}</b> ${r0(e.k)} kcal · ${r0(e.p)} g protein</span>`).join('')}</div></div>`}).join('')||'<p>Nothing found.</p>'}
 function ingRows(){const s=q.toLowerCase();return db.ingredients.filter(i=>i.name.toLowerCase().includes(s)).sort(byName).map(i=>`<div class="row"><div class="grow">${esc(i.name)}<div class="mut">${i.kcal} kcal · ${r1(i.prot)} g protein per 100 g/ml${i.per!==1?` · 1 ${esc(i.unit)} = ${i.per} g`:''}</div></div><button data-a="editIng" data-id="${i.id}">Edit</button></div>`).join('')||'<p>Nothing found.</p>'}
 
 const tabs=[['meals','Meals'],['week','Week'],['shop','Shop'],['extras','Extras'],['ings','Items'],['settings','Settings']];
@@ -81,6 +81,7 @@ shareList(){share({title:'Cumparaturi',text:listText()})},
 shareDays(){share({files:[daysImage()]})},
 shareGrid(){share({files:[gridImage()]})},
 shareBoth(){share({files:[daysImage(),gridImage()]})},
+sendAll(){if(!planned().length)return alert('Choose a day for at least one meal first.');share({files:[daysImage(),listImage(),gridImage()]})},
 clearWeek(){if(confirm('Clear the selected meals and the shopping list?')){db.plan=[];db.checked={};db.manual=[];save();render()}},
 addMan(){const v=$('#man').value.trim();if(v){db.manual.push({id:uid('c'),name:v});save();render()}},
 delMan(id){db.manual=db.manual.filter(x=>x.id!==id);save();render()},
@@ -133,7 +134,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='q'){q=t.value;$('#list').innerHTML=view==='meals'?mealCards():ingRows()}
   if(t.dataset.day){db.day[t.dataset.day]=+t.value;save();let k=0,p=0;for(const x of db.extras){const g=db.day[x.id]||0;k+=g*x.kcal/x.base;p+=g*x.prot/x.base}$('#daytot').innerHTML=`<b>${r0(k)} kcal, ${r1(p)} g protein</b>`}});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.add&&t.value){db.plan.push({id:t.dataset.add,day:+t.value});db.checked={};lastDay=+t.value;save();$('#list').innerHTML=mealCards();drawPreview()}
+  if(t.dataset.set&&t.value){db.plan=db.plan.filter(p=>p.id!==t.dataset.set);if(+t.value){db.plan.push({id:t.dataset.set,day:+t.value});lastDay=+t.value}db.checked={};save();$('#list').innerHTML=mealCards();drawPreview()}
   if(t.dataset.move){db.plan[t.dataset.move].day=+t.value;save();render()}
   if(t.id==='cat'){cat=t.value;$('#list').innerHTML=mealCards()}
   if(t.id==='pick'&&t.value){if(!dlg.querySelector(`[data-ing="${t.value}"]`))$('#rows').insertAdjacentHTML('beforeend',itemRow(t.value,''));t.value=''}
