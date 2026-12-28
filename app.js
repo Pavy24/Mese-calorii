@@ -47,7 +47,7 @@ const drawPreview=()=>{const p=$('#preview');if(p){p.innerHTML=preview();const d
 const views={
 meals(){
   const cats=allCats();
-  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button data-a="editMeal">New recipe</button><button class="pri" data-a="sendPhotos">Send 2 photos</button><button class="pri" data-a="sendList">Send ingredients list</button></div><div id="preview"></div><div class="card" id="list">${mealCards()}</div>`},
+  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button data-a="editMeal">New recipe</button><button class="pri" data-a="sendPhotos">Photos</button><button class="pri" data-a="sendList">Ing. list</button><button data-a="resetWeek">Reset</button></div><div id="preview"></div><div class="card" id="list">${mealCards()}</div>`},
 week(){
   const l=planned(),days=[...new Set(l.map(x=>x.day))];
   if(!l.length)return `<h1>This week</h1><p>No meals yet. Choose a day for a meal in the Meals tab.</p>`;
@@ -92,6 +92,7 @@ shareList(){share({title:'Cumparaturi',text:listText()})},
 shareDays(){share({files:[daysImage()]})},
 shareGrid(){share({files:[gridImage()]})},
 shareBoth(){share({files:[daysImage(),gridImage()]})},
+resetWeek(){if(db.plan.length&&confirm('Clear the day for every meal?')){db.plan=[];db.checked={};lastDay=0;save();render()}},
 sendPhotos(){if(!planned().length)return alert('Choose a day for at least one meal first.');share({files:[daysImage(),gridImage()]})},
 sendList(){if(!planned().length&&!db.manual.length)return alert('Choose a day for at least one meal first.');share({title:'Cumparaturi',text:listText()})},
 clearWeek(){if(confirm('Clear the selected meals and the shopping list?')){db.plan=[];db.checked={};db.manual=[];save();render()}},
