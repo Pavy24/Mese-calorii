@@ -17,3 +17,7 @@ input,select,textarea{min-width:0;width:100%}input[type=checkbox]{width:22px;hei
 .card .acts{display:flex;gap:8px;margin-top:10px}
 dialog{width:min(560px,100% - 20px);max-height:88vh;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:16px;overflow:auto}
 dialog::backdrop{background:#0008}label{display:block;margin:8px 0;font-size:14px;color:var(--mut)}label input,label select,label textarea{display:block;margin-top:3px;color:var(--ink);font-size:16px}
+.meal{display:grid;grid-template-columns:96px 1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.meal:last-child{border:0}
+.meal .pick select{padding:8px 4px}.meal .name{border:0;background:none;padding:0;text-align:left;min-width:0;overflow-wrap:anywhere}.meal .name span{display:block}
+.meal .nut{font-size:14px;text-align:right}.meal .nut span{display:block;white-space:nowrap}
+@media(max-width:600px){.meal{grid-template-columns:96px 1fr}.meal .nut{grid-column:2;text-align:left}}

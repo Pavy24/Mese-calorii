@@ -5,7 +5,9 @@ let db, view='meals', q='', cat='';
 try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=db||fresh();
 // older saves kept a count per meal; spread those over days
-function upgrade(d){if(!Array.isArray(d.plan)){d.plan=[];let n=0;for(const[id,c]of Object.entries(d.week||{}))for(let k=0;k<c;k++)d.plan.push({id,day:n++%7+1})}delete d.week;return d}
+function upgrade(d){if(!Array.isArray(d.plan)){d.plan=[];let n=0;for(const[id,c]of Object.entries(d.week||{}))for(let k=0;k<c;k++)d.plan.push({id,day:n++%7+1})}delete d.week;d.meals.forEach(m=>{if(m.cat==='Lunch & dinner')m.cat='Lunch'});return d}
+const CATS=['Breakfast','Lunch','Dessert'];
+const allCats=()=>[...new Set([...CATS,...db.meals.map(m=>m.cat)])];
 upgrade(db);
 const planned=()=>db.plan.map((p,n)=>({n,day:p.day,m:db.meals.find(x=>x.id===p.id)})).filter(x=>x.m).sort((a,b)=>a.day-b.day);
 const dayPick=(attr,label,sel)=>`<select ${attr} aria-label="${label}">${sel?'':`<option value="">${label}</option>`}${[1,2,3,4,5,6,7].map(d=>`<option value="${d}" ${d===sel?'selected':''}>Day ${d}</option>`).join('')}</select>`;
@@ -21,8 +23,8 @@ function shopping(){const t={};for(const{m}of planned())for(const[id,g]of Object
 
 const views={
 meals(){
-  const cats=[...new Set(db.meals.map(m=>m.cat))];
-  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="pri" data-a="editMeal">New recipe</button></div><div class="grid" id="list">${mealCards()}</div>`},
+  const cats=allCats();
+  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="pri" data-a="editMeal">New recipe</button></div><div class="card" id="list">${mealCards()}</div>`},
 week(){
   const l=planned(),days=[...new Set(l.map(x=>x.day))];
   if(!l.length)return `<h1>This week</h1><p>No meals yet. Choose a day for a meal in the Meals tab.</p>`;
@@ -43,7 +45,8 @@ settings(){
 };
 function mealCards(){const s=q.toLowerCase();
   const l=db.meals.filter(m=>(!cat||m.cat===cat)&&(!s||m.name.toLowerCase().includes(s)||Object.keys(m.items).some(id=>ing(id)?.name.toLowerCase().includes(s))));
-  return l.map(m=>{const n=nutr(m);return `<div class="card"><b>${esc(m.name)}</b><div class="mut">${esc(m.cat)}${m.portions>1?` · makes ${m.portions} meals`:''}</div><div>${r0(n.k)} kcal · ${r0(n.p)} g protein per meal</div><div class="acts"><div style="flex:1">${dayPick(`data-add="${m.id}"`,db.plan.some(p=>p.id===m.id)?'Day '+db.plan.filter(p=>p.id===m.id).map(p=>p.day).sort().join(', ')+' · add again':'Add to day…')}</div><button data-a="showMeal" data-id="${m.id}">Open</button></div></div>`}).join('')||'<p>Nothing found.</p>'}
+  return l.map(m=>{const n=nutr(m),days=db.plan.filter(p=>p.id===m.id).map(p=>p.day).sort();
+    return `<div class="meal"><div class="pick">${dayPick(`data-add="${m.id}"`,days.length?'Day '+days.join(', '):'Day…')}</div><button class="name" data-a="showMeal" data-id="${m.id}"><b>${esc(m.name)}</b><span class="mut">${esc(m.cat)}${m.portions>1?` · makes ${m.portions} meals`:''}</span></button><div class="nut">${db.people.map(p=>`<span><b>${esc(p.name)}</b> ${r0(n.k*p.share/100)} kcal · ${r0(n.p*p.share/100)} g protein</span>`).join('')}</div></div>`}).join('')||'<p>Nothing found.</p>'}
 function ingRows(){const s=q.toLowerCase();return db.ingredients.filter(i=>i.name.toLowerCase().includes(s)).sort(byName).map(i=>`<div class="row"><div class="grow">${esc(i.name)}<div class="mut">${i.kcal} kcal · ${r1(i.prot)} g protein per 100 g/ml${i.per!==1?` · 1 ${esc(i.unit)} = ${i.per} g`:''}</div></div><button data-a="editIng" data-id="${i.id}">Edit</button></div>`).join('')||'<p>Nothing found.</p>'}
 
 const tabs=[['meals','Meals'],['week','Week'],['shop','Shop'],['extras','Extras'],['ings','Items'],['settings','Settings']];
@@ -70,8 +73,8 @@ addMan(){const v=$('#man').value.trim();if(v){db.manual.push({id:uid('c'),name:v
 delMan(id){db.manual=db.manual.filter(x=>x.id!==id);save();render()},
 copy(){const t=listText();navigator.clipboard.writeText(t).then(()=>alert('Copied.'),()=>prompt('Copy the list:',t))},
 showMeal(id){const m=db.meals.find(x=>x.id===id);open(`<h1>${esc(m.name)}</h1><p>${split(nutr(m))}</p><div class="card">${Object.entries(m.items).filter(([i])=>ing(i)).map(([i,g])=>`<div class="row"><div class="grow">${esc(ing(i).name)}</div><span>${r1(g/ing(i).per)} ${esc(ing(i).unit)}</span></div>`).join('')}</div>${m.notes?`<h2>Method</h2><p style="white-space:pre-wrap">${esc(m.notes)}</p>`:''}<div class="bar" style="margin-top:14px"><button class="pri" data-a="editMeal" data-id="${m.id}">Edit recipe</button><button data-a="close">Close</button></div>`)},
-editMeal(id){const m=db.meals.find(x=>x.id===id)||{id:uid('m'),name:'',cat:'Lunch & dinner',portions:1,items:{},notes:''};editing=m.id;
-  form(`<h1>${id?'Edit recipe':'New recipe'}</h1>${F('Name','name',m.name,'text','required')}${F('Category','cat',m.cat,'text','list="cats"')}<datalist id="cats">${[...new Set(db.meals.map(x=>x.cat))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>${F('Number of meals it makes','portions',m.portions,'number','min="1"')}<h2>Ingredients</h2><div id="rows">${Object.entries(m.items).filter(([i])=>ing(i)).map(([i,g])=>itemRow(i,+(g/ing(i).per).toFixed(2))).join('')}</div><div class="bar" style="margin-top:8px"><select id="pick" aria-label="Add ingredient"><option value="">Add an ingredient…</option>${[...db.ingredients].sort(byName).map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div><label>Method<textarea name="notes">${esc(m.notes)}</textarea></label>${foot(id&&'delMeal')}`,d=>{
+editMeal(id){const m=db.meals.find(x=>x.id===id)||{id:uid('m'),name:'',cat:'Lunch',portions:1,items:{},notes:''};editing=m.id;
+  form(`<h1>${id?'Edit recipe':'New recipe'}</h1>${F('Name','name',m.name,'text','required')}<label>Category<select name="cat">${allCats().map(c=>`<option ${c===m.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>${F('Number of meals it makes','portions',m.portions,'number','min="1"')}<h2>Ingredients</h2><div id="rows">${Object.entries(m.items).filter(([i])=>ing(i)).map(([i,g])=>itemRow(i,+(g/ing(i).per).toFixed(2))).join('')}</div><div class="bar" style="margin-top:8px"><select id="pick" aria-label="Add ingredient"><option value="">Add an ingredient…</option>${[...db.ingredients].sort(byName).map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div><label>Method<textarea name="notes">${esc(m.notes)}</textarea></label>${foot(id&&'delMeal')}`,d=>{
     const items={};dlg.querySelectorAll('[data-ing]').forEach(r=>{const n=+r.querySelector('input').value;if(n>0)items[r.dataset.ing]=n*ing(r.dataset.ing).per});
     Object.assign(m,{name:d.get('name').trim(),cat:d.get('cat').trim()||'Other',portions:+d.get('portions')||1,items,notes:d.get('notes')});if(!id)db.meals.push(m)})},
 rmRow(_,el){el.closest('.row').remove()},
