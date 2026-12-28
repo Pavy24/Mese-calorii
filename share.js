@@ -43,19 +43,11 @@ function gridImage(){
   return toFile(c,'ingredients.png');
 }
 
-function listImage(){
-  const rows=[...shopping(),...db.manual].filter(x=>!db.checked[x.id]),W=360,H=24,HH=34;
-  const[c,x]=canvas(W,HH+H*rows.length);
-  cell(x,'Cumparaturi',0,0,W,HH,{bg:'#4472c4',color:'#fff',bold:true});
-  rows.forEach((r,n)=>{const y=HH+H*n,bg=n%2?'#fff':'#e4eaf6';cell(x,'☐ '+r.name,0,y,W-90,H,{bg});cell(x,r.qty?`${r.qty} ${r.unit}`:'',W-90,y,90,H,{bg,right:true})});
-  return toFile(c,'shopping.png');
-}
-
 function download(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
 async function share(data){
   if((data.text===''))return alert('The list is empty.');
   if(navigator.share&&(!data.files||navigator.canShare?.(data))){
     try{await navigator.share(data);return}catch(e){if(e.name==='AbortError')return}}
-  if(data.files){data.files.forEach(download);alert('Sharing is not available here, so the images were downloaded.')}
+  if(data.files){data.files.forEach(download);alert('Sharing is not available here, so the images were downloaded.'+(data.text?' The shopping list was copied: paste it into your message.':''))}
   else navigator.clipboard.writeText(data.text).then(()=>alert('Sharing is not available here, so the list was copied.'),()=>prompt('Copy the list:',data.text));
 }

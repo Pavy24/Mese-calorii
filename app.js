@@ -81,7 +81,9 @@ shareList(){share({title:'Cumparaturi',text:listText()})},
 shareDays(){share({files:[daysImage()]})},
 shareGrid(){share({files:[gridImage()]})},
 shareBoth(){share({files:[daysImage(),gridImage()]})},
-sendAll(){if(!planned().length)return alert('Choose a day for at least one meal first.');share({files:[daysImage(),listImage(),gridImage()]})},
+sendAll(){if(!planned().length)return alert('Choose a day for at least one meal first.');const text=listText();
+  if(text)navigator.clipboard?.writeText(text).catch(()=>{}); // spare copy, in case the chat app drops the text
+  share({files:[daysImage(),gridImage()],...(text&&{text})})},
 clearWeek(){if(confirm('Clear the selected meals and the shopping list?')){db.plan=[];db.checked={};db.manual=[];save();render()}},
 addMan(){const v=$('#man').value.trim();if(v){db.manual.push({id:uid('c'),name:v});save();render()}},
 delMan(id){db.manual=db.manual.filter(x=>x.id!==id);save();render()},
