@@ -5,7 +5,7 @@ let db, view='meals', q='', cat='';
 try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 db=db||fresh();
 // older saves kept a count per meal; spread those over days
-function upgrade(d){if(!Array.isArray(d.plan)){d.plan=[];let n=0;for(const[id,c]of Object.entries(d.week||{}))for(let k=0;k<c;k++)d.plan.push({id,day:n++%7+1})}delete d.week;d.meals.forEach(m=>{if(m.cat==='Lunch & dinner')m.cat='Lunch'});return d}
+function upgrade(d){if(!Array.isArray(d.plan)){d.plan=[];let n=0;for(const[id,c]of Object.entries(d.week||{}))for(let k=0;k<c;k++)d.plan.push({id,day:n++%7+1})}delete d.week;d.meals.forEach(m=>{if(m.cat==='Lunch & dinner')m.cat='Lunch';if(m.pieces===undefined){const o=SEED.meals.find(x=>x.id===m.id);if(o?.pieces)m.pieces=o.pieces}});return d}
 const CATS=['Breakfast','Lunch','Dessert'];
 const allCats=()=>[...new Set([...CATS,...db.meals.map(m=>m.cat)])];
 upgrade(db);
@@ -17,18 +17,31 @@ const ing=id=>db.ingredients.find(i=>i.id===id);
 const r0=n=>Math.round(n), r1=n=>Math.round(n*10)/10;
 const byName=(a,b)=>a.name.localeCompare(b.name);
 function nutr(m){let k=0,p=0;for(const[id,g]of Object.entries(m.items)){const i=ing(id);if(i){k+=g*i.kcal/100;p+=g*i.prot/100}}return{k:k/m.portions,p:p/m.portions}}
-const split=n=>db.people.map(x=>`${esc(x.name)}: ${r0(n.k*x.share/100)} kcal, ${r0(n.p*x.share/100)} g protein`).join('<br>');
+// what each person eats: one piece if the recipe is cut into pieces, otherwise their share of the meal
+function eats(m){const n=nutr(m);return db.people.map(x=>{const f=m.pieces>0?m.portions/m.pieces:x.share/100;return{name:x.name,k:n.k*f,p:n.p*f}})}
+const total=meals=>db.people.map((x,n)=>meals.reduce((a,m)=>{const e=eats(m)[n];return{name:x.name,k:a.k+e.k,p:a.p+e.p}},{name:x.name,k:0,p:0}));
+const split=l=>l.map(e=>`${esc(e.name)}: ${r0(e.k)} kcal, ${r0(e.p)} g protein`).join('<br>');
 function shopping(){const t={};for(const{m}of planned())for(const[id,g]of Object.entries(m.items)){const i=ing(id);if(i)t[id]=(t[id]||0)+g/i.per}
   return db.ingredients.filter(i=>t[i.id]).map(i=>({id:i.id,name:i.name,unit:i.unit,qty:/^(buc|pack)$/i.test(i.unit)?Math.ceil(t[i.id]-1e-6):r0(t[i.id])}))}
 
+let lastDay=0,showWeek=false;
+// running totals while choosing: the bar shows the last day picked, a tap shows every day
+function preview(){
+  const l=planned(),days=[...new Set(l.map(x=>x.day))];
+  if(!l.length)return '<div class="mut card">Choose a day for a meal to see the week here.</div>';
+  const d=days.includes(lastDay)?lastDay:days[0],of=n=>l.filter(e=>e.day===n).map(e=>e.m);
+  const line=ms=>total(ms).map(e=>`<span><b>${esc(e.name)}</b> ${r0(e.k)} kcal · ${r0(e.p)} g</span>`).join('');
+  return `<details class="card" ${showWeek?'open':''}><summary><b>Day ${d}</b><span class="nut">${line(of(d))}</span><span class="mut">${showWeek?'Hide week':'Show week'}</span></summary><div class="days">${days.map(n=>`<div class="pday"><div><b>Day ${n}</b><div class="mut">${of(n).map(m=>esc(m.name)).join(', ')}</div></div><div class="nut">${line(of(n))}</div></div>`).join('')}</div></details>`;
+}
+const drawPreview=()=>{const p=$('#preview');if(p){p.innerHTML=preview();const d=p.querySelector('details');if(d)d.ontoggle=()=>{showWeek=d.open;d.querySelector('summary .mut').textContent=d.open?'Hide week':'Show week'}}};
 const views={
 meals(){
   const cats=allCats();
-  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="pri" data-a="editMeal">New recipe</button></div><div class="card" id="list">${mealCards()}</div>`},
+  return `<h1>Meals</h1><div class="bar"><input id="q" type="search" placeholder="Search meal or ingredient" value="${esc(q)}"><select id="cat"><option value="">All categories</option>${cats.map(c=>`<option ${c===cat?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="pri" data-a="editMeal">New recipe</button></div><div id="preview"></div><div class="card" id="list">${mealCards()}</div>`},
 week(){
   const l=planned(),days=[...new Set(l.map(x=>x.day))];
   if(!l.length)return `<h1>This week</h1><p>No meals yet. Choose a day for a meal in the Meals tab.</p>`;
-  return `<h1>This week</h1><div class="bar"><button class="pri" data-a="shareBoth">Send both tables</button><button data-a="shareDays">Daily totals image</button><button data-a="shareGrid">Ingredients image</button></div>`+days.map(d=>{const x=l.filter(e=>e.day===d),t=x.reduce((a,{m})=>{const n=nutr(m);return{k:a.k+n.k,p:a.p+n.p}},{k:0,p:0});
+  return `<h1>This week</h1><div class="bar"><button class="pri" data-a="shareBoth">Send both tables</button><button data-a="shareDays">Daily totals image</button><button data-a="shareGrid">Ingredients image</button></div>`+days.map(d=>{const x=l.filter(e=>e.day===d),t=total(x.map(e=>e.m));
     return `<h2>Day ${d}</h2><div class="card">${x.map(({m,n})=>`<div class="row"><div class="grow"><b>${esc(m.name)}</b></div><div style="width:110px;flex:none">${dayPick(`data-move="${n}"`,'Day',d)}</div><button data-a="unplan" data-id="${n}" aria-label="Remove">×</button></div>`).join('')}<div class="mut" style="margin-top:8px">${split(t)}</div></div>`}).join('')+`<p><button data-a="clearWeek">Start a new week</button></p>`},
 shop(){
   const list=[...shopping(),...db.manual.map(x=>({id:x.id,name:x.name,unit:'',qty:'',man:1}))];
@@ -45,12 +58,12 @@ settings(){
 };
 function mealCards(){const s=q.toLowerCase();
   const l=db.meals.filter(m=>(!cat||m.cat===cat)&&(!s||m.name.toLowerCase().includes(s)||Object.keys(m.items).some(id=>ing(id)?.name.toLowerCase().includes(s))));
-  return l.map(m=>{const n=nutr(m),days=db.plan.filter(p=>p.id===m.id).map(p=>p.day).sort();
-    return `<div class="meal"><div class="pick">${dayPick(`data-add="${m.id}"`,days.length?'Day '+days.join(', '):'Day…')}</div><button class="name" data-a="showMeal" data-id="${m.id}"><b>${esc(m.name)}</b><span class="mut">${esc(m.cat)}${m.portions>1?` · makes ${m.portions} meals`:''}</span></button><div class="nut">${db.people.map(p=>`<span><b>${esc(p.name)}</b> ${r0(n.k*p.share/100)} kcal · ${r0(n.p*p.share/100)} g protein</span>`).join('')}</div></div>`}).join('')||'<p>Nothing found.</p>'}
+  return l.map(m=>{const days=db.plan.filter(p=>p.id===m.id).map(p=>p.day).sort();
+    return `<div class="meal"><div class="pick">${dayPick(`data-add="${m.id}"`,days.length?'Day '+days.join(', '):'Day…')}</div><button class="name" data-a="showMeal" data-id="${m.id}"><b>${esc(m.name)}</b><span class="mut">${esc(m.cat)}${m.pieces>0?` · ${m.pieces} pieces, values per piece`:m.portions>1?` · makes ${m.portions} meals`:''}</span></button><div class="nut">${eats(m).map(e=>`<span><b>${esc(e.name)}</b> ${r0(e.k)} kcal · ${r0(e.p)} g protein</span>`).join('')}</div></div>`}).join('')||'<p>Nothing found.</p>'}
 function ingRows(){const s=q.toLowerCase();return db.ingredients.filter(i=>i.name.toLowerCase().includes(s)).sort(byName).map(i=>`<div class="row"><div class="grow">${esc(i.name)}<div class="mut">${i.kcal} kcal · ${r1(i.prot)} g protein per 100 g/ml${i.per!==1?` · 1 ${esc(i.unit)} = ${i.per} g`:''}</div></div><button data-a="editIng" data-id="${i.id}">Edit</button></div>`).join('')||'<p>Nothing found.</p>'}
 
 const tabs=[['meals','Meals'],['week','Week'],['shop','Shop'],['extras','Extras'],['ings','Items'],['settings','Settings']];
-function render(){$('#nav').innerHTML=tabs.map(([v,n])=>`<button class="${v===view?'on':''}" data-v="${v}">${n}</button>`).join('');$('#main').innerHTML=views[view]()}
+function render(){$('#nav').innerHTML=tabs.map(([v,n])=>`<button class="${v===view?'on':''}" data-v="${v}">${n}</button>`).join('');$('#main').innerHTML=views[view]();drawPreview()}
 const dlg=$('#dlg');
 function open(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 const close=()=>{dlg.close();render()};
@@ -72,11 +85,11 @@ clearWeek(){if(confirm('Clear the selected meals and the shopping list?')){db.pl
 addMan(){const v=$('#man').value.trim();if(v){db.manual.push({id:uid('c'),name:v});save();render()}},
 delMan(id){db.manual=db.manual.filter(x=>x.id!==id);save();render()},
 copy(){const t=listText();navigator.clipboard.writeText(t).then(()=>alert('Copied.'),()=>prompt('Copy the list:',t))},
-showMeal(id){const m=db.meals.find(x=>x.id===id);open(`<h1>${esc(m.name)}</h1><p>${split(nutr(m))}</p><div class="card">${Object.entries(m.items).filter(([i])=>ing(i)).map(([i,g])=>`<div class="row"><div class="grow">${esc(ing(i).name)}</div><span>${r1(g/ing(i).per)} ${esc(ing(i).unit)}</span></div>`).join('')}</div>${m.notes?`<h2>Method</h2><p style="white-space:pre-wrap">${esc(m.notes)}</p>`:''}<div class="bar" style="margin-top:14px"><button class="pri" data-a="editMeal" data-id="${m.id}">Edit recipe</button><button data-a="close">Close</button></div>`)},
+showMeal(id){const m=db.meals.find(x=>x.id===id);open(`<h1>${esc(m.name)}</h1>${m.pieces>0?`<p class="mut">One piece of ${m.pieces}. The amounts below are for the whole recipe.</p>`:''}<p>${split(eats(m))}</p><div class="card">${Object.entries(m.items).filter(([i])=>ing(i)).map(([i,g])=>`<div class="row"><div class="grow">${esc(ing(i).name)}</div><span>${r1(g/ing(i).per)} ${esc(ing(i).unit)}</span></div>`).join('')}</div>${m.notes?`<h2>Method</h2><p style="white-space:pre-wrap">${esc(m.notes)}</p>`:''}<div class="bar" style="margin-top:14px"><button class="pri" data-a="editMeal" data-id="${m.id}">Edit recipe</button><button data-a="close">Close</button></div>`)},
 editMeal(id){const m=db.meals.find(x=>x.id===id)||{id:uid('m'),name:'',cat:'Lunch',portions:1,items:{},notes:''};editing=m.id;
-  form(`<h1>${id?'Edit recipe':'New recipe'}</h1>${F('Name','name',m.name,'text','required')}<label>Category<select name="cat">${allCats().map(c=>`<option ${c===m.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>${F('Number of meals it makes','portions',m.portions,'number','min="1"')}<h2>Ingredients</h2><div id="rows">${Object.entries(m.items).filter(([i])=>ing(i)).map(([i,g])=>itemRow(i,+(g/ing(i).per).toFixed(2))).join('')}</div><div class="bar" style="margin-top:8px"><select id="pick" aria-label="Add ingredient"><option value="">Add an ingredient…</option>${[...db.ingredients].sort(byName).map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div><label>Method<textarea name="notes">${esc(m.notes)}</textarea></label>${foot(id&&'delMeal')}`,d=>{
+  form(`<h1>${id?'Edit recipe':'New recipe'}</h1>${F('Name','name',m.name,'text','required')}<label>Category<select name="cat">${allCats().map(c=>`<option ${c===m.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></label>${F('Number of meals it makes','portions',m.portions,'number','min="1"')}${F('Cut into pieces (desserts; 0 if not)','pieces',m.pieces||0,'number')}<h2>Ingredients</h2><div id="rows">${Object.entries(m.items).filter(([i])=>ing(i)).map(([i,g])=>itemRow(i,+(g/ing(i).per).toFixed(2))).join('')}</div><div class="bar" style="margin-top:8px"><select id="pick" aria-label="Add ingredient"><option value="">Add an ingredient…</option>${[...db.ingredients].sort(byName).map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div><label>Method<textarea name="notes">${esc(m.notes)}</textarea></label>${foot(id&&'delMeal')}`,d=>{
     const items={};dlg.querySelectorAll('[data-ing]').forEach(r=>{const n=+r.querySelector('input').value;if(n>0)items[r.dataset.ing]=n*ing(r.dataset.ing).per});
-    Object.assign(m,{name:d.get('name').trim(),cat:d.get('cat').trim()||'Other',portions:+d.get('portions')||1,items,notes:d.get('notes')});if(!id)db.meals.push(m)})},
+    Object.assign(m,{name:d.get('name').trim(),cat:d.get('cat').trim()||'Other',portions:+d.get('portions')||1,pieces:+d.get('pieces')||0,items,notes:d.get('notes')});if(!id)db.meals.push(m)})},
 rmRow(_,el){el.closest('.row').remove()},
 delMeal(){if(confirm('Delete this recipe?')){db.meals=db.meals.filter(m=>m.id!==editing);db.plan=db.plan.filter(p=>p.id!==editing);save();close()}},
 editIng(id,el,pre){const i=ing(id)||{id:uid('i'),name:'',unit:'gr',per:1,kcal:'',prot:'',...pre};editing=i.id;
@@ -111,7 +124,7 @@ async function readPhoto(file){
     actions.editIng(null,null,{kcal:v.kcal??'',prot:v.prot??''});
   }catch(e){s.textContent='Could not read the photo. Check your connection, or add the ingredient by hand.'}
 }
-function valid(d){return d&&['ingredients','meals','extras','people','manual'].every(k=>Array.isArray(d[k]))&&[...d.ingredients,...d.meals,...d.extras,...d.manual].every(o=>/^\w+$/.test(o.id)&&typeof o.name==='string')&&d.meals.every(m=>m.items&&Object.values(m.items).every(Number.isFinite))&&d.ingredients.every(i=>[i.kcal,i.prot,i.per].every(Number.isFinite)&&i.per>0)&&d.extras.every(e=>[e.kcal,e.prot,e.base].every(Number.isFinite))&&d.meals.every(m=>Number.isFinite(m.portions)&&m.portions>0)&&(d.plan===undefined||Array.isArray(d.plan)&&d.plan.every(p=>/^\w+$/.test(p.id)&&[1,2,3,4,5,6,7].includes(p.day)))&&d.people.length===2&&d.people.every(p=>Number.isFinite(p.share))&&[d.week||{},d.day||{}].every(o=>Object.values(o).every(Number.isFinite))}
+function valid(d){return d&&['ingredients','meals','extras','people','manual'].every(k=>Array.isArray(d[k]))&&[...d.ingredients,...d.meals,...d.extras,...d.manual].every(o=>/^\w+$/.test(o.id)&&typeof o.name==='string')&&d.meals.every(m=>m.items&&Object.values(m.items).every(Number.isFinite))&&d.ingredients.every(i=>[i.kcal,i.prot,i.per].every(Number.isFinite)&&i.per>0)&&d.extras.every(e=>[e.kcal,e.prot,e.base].every(Number.isFinite))&&d.meals.every(m=>Number.isFinite(m.portions)&&m.portions>0&&(m.pieces===undefined||Number.isFinite(m.pieces)))&&(d.plan===undefined||Array.isArray(d.plan)&&d.plan.every(p=>/^\w+$/.test(p.id)&&[1,2,3,4,5,6,7].includes(p.day)))&&d.people.length===2&&d.people.every(p=>Number.isFinite(p.share))&&[d.week||{},d.day||{}].every(o=>Object.values(o).every(Number.isFinite))}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a],[data-v]');if(!b)return;
   if(b.dataset.v){view=b.dataset.v;q='';render();scrollTo(0,0)}else actions[b.dataset.a](b.dataset.id,b)});
@@ -120,7 +133,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='q'){q=t.value;$('#list').innerHTML=view==='meals'?mealCards():ingRows()}
   if(t.dataset.day){db.day[t.dataset.day]=+t.value;save();let k=0,p=0;for(const x of db.extras){const g=db.day[x.id]||0;k+=g*x.kcal/x.base;p+=g*x.prot/x.base}$('#daytot').innerHTML=`<b>${r0(k)} kcal, ${r1(p)} g protein</b>`}});
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.add&&t.value){db.plan.push({id:t.dataset.add,day:+t.value});db.checked={};save();$('#list').innerHTML=mealCards()}
+  if(t.dataset.add&&t.value){db.plan.push({id:t.dataset.add,day:+t.value});db.checked={};lastDay=+t.value;save();$('#list').innerHTML=mealCards();drawPreview()}
   if(t.dataset.move){db.plan[t.dataset.move].day=+t.value;save();render()}
   if(t.id==='cat'){cat=t.value;$('#list').innerHTML=mealCards()}
   if(t.id==='pick'&&t.value){if(!dlg.querySelector(`[data-ing="${t.value}"]`))$('#rows').insertAdjacentHTML('beforeend',itemRow(t.value,''));t.value=''}

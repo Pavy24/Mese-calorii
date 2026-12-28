@@ -16,10 +16,10 @@ function daysImage(){
   const row=(vals,o={})=>{let left=0;vals.forEach((v,n)=>{cell(x,v,left,y,W[n],H,{...o,right:n>1});left+=W[n]});y+=H};
   const[a,b]=db.people;
   row(['Alegere','Nume','cal. '+a.name,'prot. '+a.name,'cal. '+b.name,'prot. '+b.name],{bg:'#5b73a0',color:'#fff',bold:true});
-  const vals=n=>db.people.flatMap(p=>[r0(n.k*p.share/100),r0(n.p*p.share/100)]);
-  for(const d of days){const t={k:0,p:0};
-    l.filter(e=>e.day===d).forEach((e,n)=>{const v=nutr(e.m);t.k+=v.k;t.p+=v.p;row([n?'':d,e.m.name,...vals(v)],{bg:'#f2f4f9'})});
-    row([d+' Total','',...vals(t)],{bg:'#d9deea',bold:true});}
+  const vals=l=>l.flatMap(e=>[r0(e.k),r0(e.p)]);
+  for(const d of days){const x=l.filter(e=>e.day===d);
+    x.forEach((e,n)=>row([n?'':d,e.m.name,...vals(eats(e.m))],{bg:'#f2f4f9'}));
+    row([d+' Total','',...vals(total(x.map(e=>e.m)))],{bg:'#d9deea',bold:true});}
   return toFile(c,'week.png');
 }
 
