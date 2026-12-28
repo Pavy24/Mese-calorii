@@ -1,0 +1,19 @@
+:root{--bg:#f5f6f2;--card:#fff;--ink:#1d2620;--mut:#667168;--line:#dfe3da;--acc:#2f6b4f;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#141814;--card:#1d231e;--ink:#e8ede6;--mut:#9aa69c;--line:#323a33;--acc:#7cc3a0;--on:#0e1a13}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px 16px 100px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}
+nav button{flex:1;border:0;background:none;color:var(--mut);padding:14px 2px;border-radius:0;font-size:14px}nav button.on{color:var(--acc);font-weight:700}
+@media(min-width:800px){nav{position:sticky;top:0;bottom:auto;justify-content:center;border-top:0;border-bottom:1px solid var(--line)}nav button{flex:0 0 140px}}
+h1{font-size:24px;margin:4px 0 14px}h2{font-size:17px;margin:20px 0 8px}
+button,input,select,textarea,.btn{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--card);max-width:100%}
+button,.btn{cursor:pointer;display:inline-block}.pri{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+input,select,textarea{min-width:0;width:100%}input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);flex:none}textarea{min-height:110px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.bar>input,.bar>select{flex:1 1 160px;width:auto}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.row{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}.row>.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.row input[type=number]{width:90px;flex:none}.mut{color:var(--mut);font-size:14px}.done .grow{text-decoration:line-through;color:var(--mut)}
+.card .acts{display:flex;gap:8px;margin-top:10px}
+dialog{width:min(560px,100% - 20px);max-height:88vh;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:16px;overflow:auto}
+dialog::backdrop{background:#0008}label{display:block;margin:8px 0;font-size:14px;color:var(--mut)}label input,label select,label textarea{display:block;margin-top:3px;color:var(--ink);font-size:16px}
