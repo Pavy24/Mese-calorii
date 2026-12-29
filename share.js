@@ -1,5 +1,5 @@
 // Draws the two weekly tables as images and hands them to the phone's share menu.
-const listText=()=>[...shopping(),...db.manual].filter(x=>!db.checked[x.id]).map(x=>'☐ '+x.name+(x.qty?` - ${x.qty} ${x.unit}`:'')).join('\n');
+const listText=()=>[...shopping(),...db.manual].filter(x=>!db.checked[x.id]).map(x=>x.name+(x.qty?` - ${x.qty} ${x.unit}`:'')).join('\n');
 
 function canvas(w,h){const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const x=c.getContext('2d');x.scale(2,2);x.fillStyle='#fff';x.fillRect(0,0,w,h);x.textBaseline='middle';return[c,x]}
 function cell(x,text,left,top,w,h,{bg,color='#111',bold,right}={}){

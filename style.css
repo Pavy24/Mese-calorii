@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
 main{max-width:1000px;margin:auto;padding:16px 16px 100px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:2}
-nav button{flex:1;border:0;background:none;color:var(--mut);padding:14px 2px;border-radius:0;font-size:14px}nav button.on{color:var(--acc);font-weight:700}
+nav button{flex:1 1 auto;min-width:0;white-space:nowrap;border:0;background:none;color:var(--mut);padding:14px 1px;border-radius:0;font-size:13px}nav button.on{color:var(--acc);font-weight:700}
 @media(min-width:800px){nav{position:sticky;top:0;bottom:auto;justify-content:center;border-top:0;border-bottom:1px solid var(--line)}nav button{flex:0 0 140px}}
 h1{font-size:24px;margin:4px 0 14px}h2{font-size:17px;margin:20px 0 8px}
 button,input,select,textarea,.btn{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--card);max-width:100%}
